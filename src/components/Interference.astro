@@ -1,0 +1,161 @@
+---
+/**
+ * A quiet two-source interference field for the empty foot of the sidebar.
+ * Two coherent point sources sit just below the panel; dots sample the
+ * instantaneous intensity of their summed waves, so ripples drift outward
+ * while the dark nodal lines between them stay still. Reading the page
+ * shifts the relative phase of the sources, sweeping the fringes sideways.
+ * Purely decorative: hidden from assistive tech. Under reduced motion it
+ * never moves by itself, only redraws as the reader scrolls.
+ */
+---
+
+<div class="interference group relative mt-8 min-h-0 flex-1" aria-hidden="true" data-interference>
+  <canvas class="absolute inset-0 h-full w-full"></canvas>
+  <span
+    class="pointer-events-none absolute right-0 bottom-1 font-mono text-[9px] text-ink-faint opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+    data-caption
+  ></span>
+</div>
+
+<style>
+  .interference canvas {
+    /* Let the field fade into the paper rather than end at a hard edge. */
+    mask-image:
+      linear-gradient(to bottom, #000 55%, transparent),
+      radial-gradient(ellipse 60% 80% at 50% 85%, #000 30%, transparent 100%);
+    mask-composite: intersect;
+  }
+</style>
+
+<script>
+  const root = document.querySelector<HTMLElement>("[data-interference]");
+  const canvas = root?.querySelector("canvas");
+  const caption = root?.querySelector<HTMLElement>("[data-caption]");
+  const ctx = canvas?.getContext("2d");
+
+  if (root && canvas && caption && ctx) {
+    const CELL = 2; // CSS px per sample; the field is smooth, so this is plenty
+    const MIN_HEIGHT = 90; // below this there is no room; draw nothing
+    const WAVELENGTH = 22; // px
+    const SPEED = 1.6; // radians of phase per second
+    const k = (2 * Math.PI) / WAVELENGTH;
+
+    const still = matchMedia("(prefers-reduced-motion: reduce)");
+    // The field is computed on a small offscreen grid and scaled up smoothly.
+    const field = document.createElement("canvas");
+    const fctx = field.getContext("2d")!;
+    let img: ImageData | null = null;
+    let w = 0;
+    let h = 0;
+    let rgb: [number, number, number] = [155, 148, 132];
+    let raf = 0;
+    let last = 0;
+
+    // Normalise whatever the custom property holds (hex, rgb(), oklch…) to RGB.
+    const readColour = () => {
+      const probe = document.createElement("canvas").getContext("2d")!;
+      probe.fillStyle = getComputedStyle(root).getPropertyValue("--ink-faint").trim() || "#9b9484";
+      probe.fillRect(0, 0, 1, 1);
+      const [r, g, b] = probe.getImageData(0, 0, 1, 1).data;
+      rgb = [r, g, b];
+    };
+
+    const resize = () => {
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      w = root.clientWidth;
+      h = root.clientHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      field.width = Math.max(1, Math.ceil(w / CELL));
+      field.height = Math.max(1, Math.ceil(h / CELL));
+      img = fctx.createImageData(field.width, field.height);
+    };
+
+    // Relative phase of the two sources follows reading progress: 0 → 2π.
+    const scrollPhase = () => {
+      const max = document.documentElement.scrollHeight - innerHeight;
+      return max > 0 ? (scrollY / max) * 2 * Math.PI : 0;
+    };
+
+    const draw = (t: number) => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!img || w === 0 || h < MIN_HEIGHT) return;
+
+      const phi = scrollPhase();
+      const sep = Math.min(w * 0.3, 84); // source separation
+      const sx1 = w / 2 - sep / 2;
+      const sx2 = w / 2 + sep / 2;
+      const sy = h + 10; // sources sit just below the panel
+      const wt = still.matches ? 0 : t * SPEED;
+      const [cr, cg, cb] = rgb;
+      const data = img.data;
+      const fw = field.width;
+      const fh = field.height;
+
+      for (let j = 0; j < fh; j++) {
+        const y = (j + 0.5) * CELL;
+        for (let i = 0; i < fw; i++) {
+          const x = (i + 0.5) * CELL;
+          const r1 = Math.hypot(x - sx1, y - sy);
+          const r2 = Math.hypot(x - sx2, y - sy);
+          // Instantaneous field of two coherent sources; its square shows
+          // ripples running outward and still, dark nodal lines between them.
+          const u = Math.cos(k * r1 - wt) / (1 + r1 / 140) + Math.cos(k * r2 - wt + phi) / (1 + r2 / 140);
+          const o = (j * fw + i) * 4;
+          data[o] = cr;
+          data[o + 1] = cg;
+          data[o + 2] = cb;
+          data[o + 3] = Math.min(255, u * u * 52);
+        }
+      }
+      fctx.putImageData(img, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(field, 0, 0, canvas.width, canvas.height);
+      caption.textContent = `two-source interference · Δφ = ${(phi / Math.PI).toFixed(2)}π`;
+    };
+
+    const frame = (now: number) => {
+      raf = 0;
+      // ~30 fps is plenty for a slow drift and halves the work.
+      if (now - last >= 33) {
+        last = now;
+        draw(now / 1000);
+      }
+      schedule();
+    };
+
+    const schedule = () => {
+      if (raf || still.matches || document.hidden || root.offsetParent === null || h < MIN_HEIGHT) return;
+      raf = requestAnimationFrame(frame);
+    };
+
+    const redraw = () => draw(performance.now() / 1000);
+
+    readColour();
+    resize();
+    redraw();
+    schedule();
+
+    new ResizeObserver(() => {
+      resize();
+      redraw();
+      schedule();
+    }).observe(root);
+    new MutationObserver(() => {
+      readColour();
+      redraw();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+      readColour();
+      redraw();
+    });
+    still.addEventListener("change", () => {
+      redraw();
+      schedule();
+    });
+    document.addEventListener("visibilitychange", schedule);
+    // Under reduced motion the field still answers to scrolling, one frame at a time.
+    addEventListener("scroll", () => still.matches && redraw(), { passive: true });
+  }
+</script>
