@@ -1,19 +1,25 @@
 ---
 /**
- * A quiet two-source interference field for the empty foot of the sidebar.
- * Two coherent point sources sit just below the panel; dots sample the
- * instantaneous intensity of their summed waves, so ripples drift outward
- * while the dark nodal lines between them stay still. Reading the page
- * shifts the relative phase of the sources, sweeping the fringes sideways.
- * Purely decorative: hidden from assistive tech. Under reduced motion it
- * never moves by itself, only redraws as the reader scrolls.
+ * A quiet two-source interference field, drawn like a ripple tank. Two
+ * coherent point sources sit on the bottom edge (in the footer, the rule
+ * acts as the double slit); each cell is shaded by the instantaneous
+ * intensity of their summed waves, so ripples drift outward while the dark
+ * nodal lines between them hold still. As the field scrolls into view the
+ * sources' relative phase runs from 0 to 2π, sweeping the fringes sideways.
+ * Purely decorative: hidden from assistive tech, animated only while on
+ * screen, and under reduced motion it never moves by itself.
  */
+interface Props {
+  class?: string;
+}
+
+const { class: className = "" } = Astro.props;
 ---
 
-<div class="interference group relative mt-8 min-h-0 flex-1" aria-hidden="true" data-interference>
+<div class:list={["interference group relative", className]} aria-hidden="true" data-interference>
   <canvas class="absolute inset-0 h-full w-full"></canvas>
   <span
-    class="pointer-events-none absolute right-0 bottom-1 font-mono text-[9px] text-ink-faint opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+    class="pointer-events-none absolute right-0 bottom-2 font-mono text-[9px] text-ink-faint opacity-0 transition-opacity duration-300 group-hover:opacity-100"
     data-caption
   ></span>
 </div>
@@ -21,34 +27,30 @@
 <style>
   .interference canvas {
     /* Let the field fade into the paper rather than end at a hard edge. */
-    mask-image:
-      linear-gradient(to bottom, #000 55%, transparent),
-      radial-gradient(ellipse 60% 80% at 50% 85%, #000 30%, transparent 100%);
-    mask-composite: intersect;
+    mask-image: radial-gradient(ellipse 50% 100% at 50% 100%, #000 20%, transparent 100%);
   }
 </style>
 
 <script>
-  const root = document.querySelector<HTMLElement>("[data-interference]");
-  const canvas = root?.querySelector("canvas");
-  const caption = root?.querySelector<HTMLElement>("[data-caption]");
-  const ctx = canvas?.getContext("2d");
+  const MIN_HEIGHT = 90; // below this there is no room; draw nothing
+  const WAVELENGTH = 22; // px
+  const SPEED = 1.6; // radians of phase per second
+  const k = (2 * Math.PI) / WAVELENGTH;
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
 
-  if (root && canvas && caption && ctx) {
-    const CELL = 2; // CSS px per sample; the field is smooth, so this is plenty
-    const MIN_HEIGHT = 90; // below this there is no room; draw nothing
-    const WAVELENGTH = 22; // px
-    const SPEED = 1.6; // radians of phase per second
-    const k = (2 * Math.PI) / WAVELENGTH;
-
-    const still = matchMedia("(prefers-reduced-motion: reduce)");
+  function mount(root: HTMLElement) {
+    const canvas = root.querySelector("canvas")!;
+    const caption = root.querySelector<HTMLElement>("[data-caption]")!;
+    const ctx = canvas.getContext("2d")!;
     // The field is computed on a small offscreen grid and scaled up smoothly.
     const field = document.createElement("canvas");
     const fctx = field.getContext("2d")!;
     let img: ImageData | null = null;
+    let cell = 2;
     let w = 0;
     let h = 0;
     let rgb: [number, number, number] = [155, 148, 132];
+    let onScreen = false;
     let raf = 0;
     let last = 0;
 
@@ -65,17 +67,24 @@
       const dpr = Math.min(devicePixelRatio || 1, 2);
       w = root.clientWidth;
       h = root.clientHeight;
+      cell = w > 640 ? 3 : 2; // CSS px per sample; the field is smooth
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
-      field.width = Math.max(1, Math.ceil(w / CELL));
-      field.height = Math.max(1, Math.ceil(h / CELL));
+      field.width = Math.max(1, Math.ceil(w / cell));
+      field.height = Math.max(1, Math.ceil(h / cell));
       img = fctx.createImageData(field.width, field.height);
     };
 
-    // Relative phase of the two sources follows reading progress: 0 → 2π.
+    // 0 when the field first peeks in at the bottom of the viewport, 2π once
+    // the page has scrolled as far as it can go.
     const scrollPhase = () => {
-      const max = document.documentElement.scrollHeight - innerHeight;
-      return max > 0 ? (scrollY / max) * 2 * Math.PI : 0;
+      const top = root.getBoundingClientRect().top;
+      const remaining = document.documentElement.scrollHeight - innerHeight - scrollY;
+      const finalTop = top - remaining;
+      const span = innerHeight - finalTop;
+      if (span <= 0) return 0;
+      const p = Math.min(1, Math.max(0, (innerHeight - top) / span));
+      return p * 2 * Math.PI;
     };
 
     const draw = (t: number) => {
@@ -83,10 +92,10 @@
       if (!img || w === 0 || h < MIN_HEIGHT) return;
 
       const phi = scrollPhase();
-      const sep = Math.min(w * 0.3, 84); // source separation
+      const sep = Math.min(w * 0.3, 96); // source separation
       const sx1 = w / 2 - sep / 2;
       const sx2 = w / 2 + sep / 2;
-      const sy = h + 10; // sources sit just below the panel
+      const sy = h; // sources sit on the bottom edge
       const wt = still.matches ? 0 : t * SPEED;
       const [cr, cg, cb] = rgb;
       const data = img.data;
@@ -94,9 +103,9 @@
       const fh = field.height;
 
       for (let j = 0; j < fh; j++) {
-        const y = (j + 0.5) * CELL;
+        const y = (j + 0.5) * cell;
         for (let i = 0; i < fw; i++) {
-          const x = (i + 0.5) * CELL;
+          const x = (i + 0.5) * cell;
           const r1 = Math.hypot(x - sx1, y - sy);
           const r2 = Math.hypot(x - sx2, y - sy);
           // Instantaneous field of two coherent sources; its square shows
@@ -126,7 +135,7 @@
     };
 
     const schedule = () => {
-      if (raf || still.matches || document.hidden || root.offsetParent === null || h < MIN_HEIGHT) return;
+      if (raf || !onScreen || still.matches || document.hidden || h < MIN_HEIGHT) return;
       raf = requestAnimationFrame(frame);
     };
 
@@ -135,8 +144,14 @@
     readColour();
     resize();
     redraw();
-    schedule();
 
+    new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting;
+      if (onScreen) {
+        redraw();
+        schedule();
+      }
+    }).observe(root);
     new ResizeObserver(() => {
       resize();
       redraw();
@@ -156,6 +171,8 @@
     });
     document.addEventListener("visibilitychange", schedule);
     // Under reduced motion the field still answers to scrolling, one frame at a time.
-    addEventListener("scroll", () => still.matches && redraw(), { passive: true });
+    addEventListener("scroll", () => onScreen && still.matches && redraw(), { passive: true });
   }
+
+  document.querySelectorAll<HTMLElement>("[data-interference]").forEach(mount);
 </script>

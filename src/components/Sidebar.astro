@@ -4,7 +4,6 @@ import { getCollection } from "astro:content";
 import portrait from "@/assets/portrait.jpg";
 import { site, links } from "@/data/site";
 import { sections, type SectionId } from "@/lib/sections";
-import Interference from "@/components/Interference.astro";
 import Icon from "@/components/Icon.astro";
 import ThemeToggle from "@/components/ThemeToggle.astro";
 
@@ -104,9 +103,7 @@ const stateOf = (i: number) =>
     </ol>
   </nav>
 
-  <Interference />
-
-  <div class="flex items-center gap-2 pt-6">
+  <div class="mt-auto flex items-center gap-2 pt-8">
     {
       links.map((l) => (
         <a

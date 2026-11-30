@@ -1,9 +1,12 @@
 ---
 import { site } from "@/data/site";
+import Interference from "@/components/Interference.astro";
 
 const year = new Date().getFullYear();
 ---
 
+<!-- The footer rule doubles as a double slit: light spreads up from it. -->
+<Interference class="mt-6 h-32 sm:h-40" />
 <footer class="border-t border-rule py-10">
   <div class="flex flex-col gap-2 text-sm text-ink-muted sm:flex-row sm:items-center sm:justify-between">
     <p>© {year} {site.name} · {site.nameJa}</p>
