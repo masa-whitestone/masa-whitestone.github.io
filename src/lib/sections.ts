@@ -7,10 +7,10 @@ export const sections = [
   { id: "selected", title: "Selected" },
   { id: "research", title: "Research" },
   { id: "publications", title: "Publications" },
-  { id: "talks", title: "Talks" },
-  { id: "media", title: "Media" },
-  { id: "experience", title: "Experience" },
   { id: "awards", title: "Awards & Programs" },
+  { id: "media", title: "Media" },
+  { id: "talks", title: "Talks" },
+  { id: "experience", title: "Experience" },
   { id: "contact", title: "Contact" },
 ] as const;
 

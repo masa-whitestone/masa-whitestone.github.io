@@ -154,22 +154,6 @@ const researchBodies = await Promise.all(
     </div>
   </Section>
 
-  <Section id="talks">
-    <div class="divide-y divide-rule">
-      {talks.map((entry) => <TalkEntry entry={entry} />)}
-    </div>
-  </Section>
-
-  <Section id="media" more={media.length > 3 ? { label: "All media", href: "/media" } : undefined}>
-    <div class="divide-y divide-rule">
-      {media.slice(0, 3).map((story) => <MediaEntry {...story} />)}
-    </div>
-  </Section>
-
-  <Section id="experience">
-    <ExperienceList entries={experience} />
-  </Section>
-
   <Section id="awards">
     <ol class="divide-y divide-rule">
       {
@@ -199,6 +183,22 @@ const researchBodies = await Promise.all(
         })
       }
     </ol>
+  </Section>
+
+  <Section id="media" more={media.length > 3 ? { label: "All media", href: "/media" } : undefined}>
+    <div class="divide-y divide-rule">
+      {media.slice(0, 3).map((story) => <MediaEntry {...story} />)}
+    </div>
+  </Section>
+
+  <Section id="talks">
+    <div class="divide-y divide-rule">
+      {talks.map((entry) => <TalkEntry entry={entry} />)}
+    </div>
+  </Section>
+
+  <Section id="experience">
+    <ExperienceList entries={experience} />
   </Section>
 
   <Section id="contact">
