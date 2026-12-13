@@ -18,7 +18,8 @@
     One person against a whole physics team? Nature: quantum computing can be
     vibe-coded too
   date: 2026-08-24
-  url: https://news.qq.com/rain/a/20260824A0AW8Q00
+  # Text fragment: opens scrolled to, and highlighting, the passage that names us.
+  url: "https://news.qq.com/rain/a/20260824A0AW8Q00#:~:text=%E6%97%A9%E7%A8%BB%E7%94%B0%E5%A4%A7%E5%AD%A6%E7%9A%84Masaki%20Shiraishi"
   kind: mention
   language: zh
   follows: nature-vibe-code-quantum
@@ -31,7 +32,7 @@
   title: Rewolucja w kodowaniu. Agent AI programuje komputery kwantowe
   titleEn: "A revolution in coding: an AI agent programs quantum computers"
   date: 2026-08-24
-  url: https://geekweek.interia.pl/technologia/sztuczna-inteligencja/news-ai-rewolucjonizuje-fizyke-autonomiczny-agent-programuje-komp,nId,23531701
+  url: "https://geekweek.interia.pl/technologia/sztuczna-inteligencja/news-ai-rewolucjonizuje-fizyke-autonomiczny-agent-programuje-komp,nId,23531701#:~:text=Masaki%20Shiraishi%20z%20Waseda%20University%20w%20Tokio"
   kind: mention
   language: pl
   follows: nature-vibe-code-quantum
