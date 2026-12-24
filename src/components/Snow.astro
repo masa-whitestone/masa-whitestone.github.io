@@ -1,0 +1,127 @@
+---
+/**
+ * Seasonal snowfall behind the page. It runs by the visitor's own calendar,
+ * from 1 December to 6 January, so nothing has to be switched off afterwards;
+ * add ?snow to any URL to see it out of season. Distant flakes are dots, the
+ * nearest few are six-armed crystals. Purely decorative: it sits beneath the
+ * text, ignores the pointer, and never appears under reduced motion.
+ */
+---
+
+<canvas
+  class="pointer-events-none fixed inset-x-0 top-0 -z-10 h-lvh w-full text-ink-muted print:hidden"
+  aria-hidden="true"
+  data-snow
+  hidden></canvas>
+
+<script>
+  type Flake = {
+    x: number;
+    y: number;
+    depth: number; // 0 far … 1 near: sets size, speed and opacity together
+    phase: number;
+    angle: number;
+    spin: number;
+  };
+
+  const AREA_PER_FLAKE = 20000; // px² of viewport
+  const MIN_FLAKES = 22;
+  const CRYSTAL_DEPTH = 0.72; // nearer than this, draw a crystal
+
+  const canvas = document.querySelector<HTMLCanvasElement>("[data-snow]")!;
+  const ctx = canvas.getContext("2d")!;
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+
+  const now = new Date();
+  const inSeason = now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6);
+  const forced = new URLSearchParams(location.search).has("snow");
+
+  let w = 0;
+  let h = 0;
+  let flakes: Flake[] = [];
+  let raf = 0;
+  let last = 0;
+
+  const makeFlake = (): Flake => ({
+    x: Math.random() * w,
+    y: Math.random() * h,
+    depth: Math.random(),
+    phase: Math.random() * 2 * Math.PI,
+    angle: Math.random() * Math.PI,
+    spin: (Math.random() - 0.5) * 0.5,
+  });
+
+  const resize = () => {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    w = canvas.clientWidth;
+    h = canvas.clientHeight;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Keep the flakes already falling; only top up or trim.
+    const count = Math.max(MIN_FLAKES, Math.round((w * h) / AREA_PER_FLAKE));
+    flakes.length = Math.min(flakes.length, count);
+    while (flakes.length < count) flakes.push(makeFlake());
+  };
+
+  const crystal = (x: number, y: number, r: number, angle: number) => {
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = angle + (i * Math.PI) / 3;
+      const cos = Math.cos(a);
+      const sin = Math.sin(a);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + r * cos, y + r * sin);
+      // A pair of side branches, 60° off the arm like the real lattice.
+      for (const side of [-1, 1]) {
+        const b = a + (side * Math.PI) / 3;
+        ctx.moveTo(x + r * 0.55 * cos, y + r * 0.55 * sin);
+        ctx.lineTo(x + r * (0.55 * cos + 0.35 * Math.cos(b)), y + r * (0.55 * sin + 0.35 * Math.sin(b)));
+      }
+    }
+    ctx.stroke();
+  };
+
+  const frame = (t: number) => {
+    const dt = Math.min(0.05, (t - last) / 1000); // no jump after a hidden tab
+    last = t;
+    ctx.clearRect(0, 0, w, h);
+    // Read every frame so the snow follows the theme toggle.
+    ctx.fillStyle = ctx.strokeStyle = getComputedStyle(canvas).color;
+    ctx.lineWidth = 0.9;
+
+    for (const f of flakes) {
+      f.y += (14 + 26 * f.depth) * dt;
+      f.x += Math.sin(t / 2600 + f.phase) * (4 + 8 * f.depth) * dt;
+      f.angle += f.spin * dt;
+      if (f.y > h + 10) {
+        f.y = -10;
+        f.x = Math.random() * w;
+      }
+      ctx.globalAlpha = 0.2 + 0.3 * f.depth;
+      if (f.depth > CRYSTAL_DEPTH) {
+        crystal(f.x, f.y, 3 + 4 * f.depth, f.angle);
+      } else {
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, 0.9 + 1.5 * f.depth, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+    }
+    raf = requestAnimationFrame(frame);
+  };
+
+  const update = () => {
+    cancelAnimationFrame(raf);
+    canvas.hidden = still.matches;
+    if (still.matches) return;
+    resize();
+    last = performance.now();
+    raf = requestAnimationFrame(frame);
+  };
+
+  if (inSeason || forced) {
+    update();
+    still.addEventListener("change", update);
+    new ResizeObserver(() => !canvas.hidden && resize()).observe(canvas);
+  }
+</script>
