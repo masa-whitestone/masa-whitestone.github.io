@@ -35,6 +35,12 @@ export const links: ProfileLink[] = [
     icon: "scholar",
     href: "https://scholar.google.com/citations?user=PAubJrEAAAAJ",
   },
+  {
+    label: "alphaXiv",
+    icon: "alphaxiv",
+    href: "https://www.alphaxiv.org/@masaki-shiraishi",
+    handle: "@masaki-shiraishi",
+  },
   { label: "GitHub", icon: "github", href: "https://github.com/masa-whitestone", handle: "@masa-whitestone" },
   { label: "LinkedIn", icon: "linkedin", href: "https://www.linkedin.com/in/masaki-shiraishi/" },
   { label: "X", icon: "x", href: "https://x.com/masawhitestone", handle: "@masawhitestone" },

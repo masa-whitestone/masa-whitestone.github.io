@@ -3,6 +3,7 @@ export type IconName =
   | "email"
   | "orcid"
   | "scholar"
+  | "alphaxiv"
   | "github"
   | "linkedin"
   | "x"
