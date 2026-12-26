@@ -18,6 +18,7 @@
 
 <script>
   import { isSeason } from "@/lib/seasons";
+  import { carry, runStage, type Frame } from "@/lib/stage";
 
   type Flake = {
     x: number;
@@ -35,19 +36,12 @@
   const COLUMN = 6; // px between samples of the drift's surface
   const MAX_DRIFT = 34; // px; stays clear of the sidebar's icon row
   const SPREAD = 20; // px; how far one landed flake settles sideways
-  const STORE = "snow-drift";
-
-  const canvas = document.querySelector<HTMLCanvasElement>("[data-snow]")!;
-  const ctx = canvas.getContext("2d")!;
-  const still = matchMedia("(prefers-reduced-motion: reduce)");
 
   let w = 0;
   let h = 0;
   let flakes: Flake[] = [];
   let settled: number[] = []; // depth of fallen snow per column
   let shown: number[] = []; // eased towards `settled`, so landings never pop
-  let raf = 0;
-  let last = 0;
 
   const makeFlake = (): Flake => ({
     x: Math.random() * w,
@@ -78,7 +72,7 @@
 
   const depthAt = (x: number) => shown[Math.min(shown.length - 1, Math.max(0, Math.round(x / COLUMN)))];
 
-  const drawDrift = (floor: number, dt: number) => {
+  const drawDrift = (ctx: CanvasRenderingContext2D, floor: number, dt: number) => {
     const ease = Math.min(1, dt * 1.5);
     ctx.beginPath();
     for (let i = 0; i < shown.length; i++) {
@@ -99,13 +93,9 @@
     ctx.fillStyle = ctx.strokeStyle;
   };
 
-  const resize = () => {
-    const dpr = Math.min(devicePixelRatio || 1, 2);
-    w = canvas.clientWidth;
-    h = canvas.clientHeight;
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const resize = (width: number, height: number) => {
+    w = width;
+    h = height;
     // Keep the flakes already falling; only top up or trim.
     const count = Math.max(MIN_FLAKES, Math.round((w * h) / AREA_PER_FLAKE));
     flakes.length = Math.min(flakes.length, count);
@@ -117,7 +107,7 @@
     }
   };
 
-  const crystal = (x: number, y: number, r: number, angle: number) => {
+  const crystal = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, angle: number) => {
     ctx.beginPath();
     for (let i = 0; i < 6; i++) {
       const a = angle + (i * Math.PI) / 3;
@@ -135,17 +125,10 @@
     ctx.stroke();
   };
 
-  const frame = (t: number) => {
-    const dt = Math.min(0.05, (t - last) / 1000); // no jump after a hidden tab
-    last = t;
-    ctx.clearRect(0, 0, w, h);
-    // Read every frame so the snow follows the theme toggle.
-    ctx.fillStyle = ctx.strokeStyle = getComputedStyle(canvas).color;
+  const draw = (ctx: CanvasRenderingContext2D, { floor, t, dt, colour }: Frame) => {
+    ctx.fillStyle = ctx.strokeStyle = colour;
     ctx.lineWidth = 0.9;
-    // The canvas is as tall as the screen ever gets; the floor is what is
-    // visible now, which on phones moves with the browser's own bars.
-    const floor = Math.min(h, innerHeight);
-    drawDrift(floor, dt);
+    drawDrift(ctx, floor, dt);
 
     for (const f of flakes) {
       f.y += (14 + 26 * f.depth) * dt;
@@ -158,44 +141,19 @@
       }
       ctx.globalAlpha = 0.2 + 0.3 * f.depth;
       if (f.depth > CRYSTAL_DEPTH) {
-        crystal(f.x, f.y, 3 + 4 * f.depth, f.angle);
+        crystal(ctx, f.x, f.y, 3 + 4 * f.depth, f.angle);
       } else {
         ctx.beginPath();
         ctx.arc(f.x, f.y, 0.9 + 1.5 * f.depth, 0, 2 * Math.PI);
         ctx.fill();
       }
     }
-    raf = requestAnimationFrame(frame);
   };
 
-  const update = () => {
-    cancelAnimationFrame(raf);
-    canvas.hidden = still.matches;
-    if (still.matches) return;
-    resize();
-    last = performance.now();
-    raf = requestAnimationFrame(frame);
-  };
-
-  if (isSeason("snow")) {
-    try {
-      const saved = JSON.parse(sessionStorage.getItem(STORE) ?? "[]");
-      if (Array.isArray(saved)) {
-        settled = saved.map((d) => Math.min(MAX_DRIFT, Math.max(0, Number(d) || 0)));
-        shown = [...settled];
-      }
-    } catch {
-      /* blocked storage: the drift simply starts afresh on each page */
-    }
-    addEventListener("pagehide", () => {
-      try {
-        sessionStorage.setItem(STORE, JSON.stringify(settled.map((d) => Math.round(d * 10) / 10)));
-      } catch {
-        /* as above */
-      }
-    });
-    update();
-    still.addEventListener("change", update);
-    new ResizeObserver(() => !canvas.hidden && resize()).observe(canvas);
+  // Previewing the blossom in winter should show blossom alone.
+  if (isSeason("snow") && !isSeason("sakura")) {
+    settled = carry("snow-drift", () => settled).map((d) => Math.min(MAX_DRIFT, Math.max(0, d)));
+    shown = [...settled];
+    runStage(document.querySelector<HTMLCanvasElement>("[data-snow]")!, { resize, draw });
   }
 </script>

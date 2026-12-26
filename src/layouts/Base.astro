@@ -5,6 +5,7 @@ import Masthead from "@/components/Masthead.astro";
 import Colophon from "@/components/Colophon.astro";
 import Sidebar from "@/components/Sidebar.astro";
 import Snow from "@/components/Snow.astro";
+import Sakura from "@/components/Sakura.astro";
 import type { SectionId } from "@/lib/sections";
 import { getImage } from "astro:assets";
 import portrait from "@/assets/portrait.jpg";
@@ -65,6 +66,7 @@ const ogImage = new URL(og.src, Astro.site).href;
     >
     <span id="top"></span>
     <Snow />
+    <Sakura />
     <Masthead />
     <!-- Two panes on wide screens: identity and the section wire stay put on
          the left while the work scrolls on the right. -->

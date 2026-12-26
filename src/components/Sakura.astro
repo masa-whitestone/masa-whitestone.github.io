@@ -1,0 +1,175 @@
+---
+/**
+ * Falling cherry blossom, the spring counterpart to the snow: it runs from
+ * 20 March to 10 April by the visitor's own calendar, or any time with ?sakura.
+ * Petals tumble as they drift on a breeze that now and then gusts, and those
+ * that land stay where they fell, so a carpet of them (花筵) gathers along the
+ * bottom of the window and follows the visitor from page to page. Purely
+ * decorative: beneath the text, deaf to the pointer, absent under reduced motion.
+ */
+---
+
+<canvas
+  class="pointer-events-none fixed inset-x-0 top-0 -z-10 h-lvh w-full print:hidden"
+  aria-hidden="true"
+  data-sakura
+  hidden></canvas>
+
+<style>
+  canvas {
+    color: #e294a6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme="light"])) canvas {
+      color: #f7c0cc;
+    }
+  }
+  :global(:root[data-theme="dark"]) canvas {
+    color: #f7c0cc;
+  }
+</style>
+
+<script>
+  import { isSeason } from "@/lib/seasons";
+  import { carry, runStage, type Frame } from "@/lib/stage";
+
+  type Petal = {
+    x: number;
+    y: number; // once landed: height above the floor
+    depth: number; // 0 far … 1 near: sets size, speed and opacity together
+    angle: number;
+    flip: number; // tumbling about its long axis; its cosine is the width we see
+  };
+  type Falling = Petal & { phase: number; spin: number; tumble: number; rest: number };
+
+  const AREA_PER_PETAL = 26000; // px² of viewport
+  const MIN_PETALS = 18;
+  const CARPET_SPACING = 3; // px of width per petal once the carpet is full
+  const BUMP = 1.1; // px; how much one landed petal raises the carpet
+  const SPREAD = 16; // px; and how far to each side
+  const COLUMN = 8; // px between samples of the carpet's height
+  const CARPET_ROOM = 72; // px; height of the layer the carpet is painted on
+
+  // One petal, a unit long, with the notch at its tip.
+  const outline = new Path2D(
+    "M0 .5C-.42 .25-.46-.28-.15-.5L0-.35L.15-.5C.46-.28 .42 .25 0 .5Z",
+  );
+
+  let w = 0;
+  let h = 0;
+  let falling: Falling[] = [];
+  let carpet: Petal[] = []; // oldest first
+  let heights: number[] = [];
+  let painted = ""; // colour the carpet layer was last painted in
+  const layer = document.createElement("canvas");
+  const lctx = layer.getContext("2d")!;
+
+  const makePetal = (): Falling => ({
+    x: Math.random() * w,
+    y: Math.random() * h,
+    depth: Math.random(),
+    angle: Math.random() * 2 * Math.PI,
+    flip: Math.random() * 2 * Math.PI,
+    phase: Math.random() * 2 * Math.PI,
+    spin: (Math.random() - 0.5) * 1.2,
+    tumble: 0.7 + Math.random() * 1.3,
+    rest: Math.random(), // how deep in the carpet it comes to lie
+  });
+
+  const drawPetal = (c: CanvasRenderingContext2D, p: Petal, y: number) => {
+    const size = 7 + 7 * p.depth;
+    const turn = Math.cos(p.flip);
+    c.save();
+    c.translate(p.x, y);
+    c.rotate(p.angle);
+    c.scale(size * Math.max(0.28, Math.abs(turn)), size);
+    // The underside, seen half of the time, is a little paler.
+    c.globalAlpha = (0.3 + 0.35 * p.depth) * (turn > 0 ? 1 : 0.72);
+    c.fill(outline);
+    c.restore();
+  };
+
+  /** Raise (or, with a negative sign, lower) the carpet around a petal. */
+  const raise = (p: Petal, sign = 1) => {
+    const from = Math.max(0, Math.floor((p.x - 3 * SPREAD) / COLUMN));
+    const to = Math.min(heights.length - 1, Math.ceil((p.x + 3 * SPREAD) / COLUMN));
+    for (let i = from; i <= to; i++) {
+      heights[i] += sign * BUMP * Math.exp(-((i * COLUMN - p.x) ** 2) / (2 * SPREAD ** 2));
+    }
+  };
+
+  const repaint = (colour: string) => {
+    lctx.clearRect(0, 0, w, CARPET_ROOM);
+    lctx.fillStyle = painted = colour;
+    for (const p of carpet) drawPetal(lctx, p, CARPET_ROOM - p.y);
+  };
+
+  const land = (f: Falling, floor: number) => {
+    const { x, depth, angle, flip } = f;
+    const p = { x, y: floor - f.y, depth, angle, flip }; // exactly as it fell, so nothing pops
+    carpet.push(p);
+    raise(p);
+    if (carpet.length > w / CARPET_SPACING) {
+      raise(carpet.shift()!, -1);
+      painted = ""; // the oldest petal is gone: paint afresh
+    } else {
+      drawPetal(lctx, p, CARPET_ROOM - p.y);
+    }
+  };
+
+  const resize = (width: number, height: number) => {
+    if (w && width !== w) for (const p of [...carpet, ...falling]) p.x *= width / w;
+    w = width;
+    h = height;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    layer.width = Math.round(w * dpr);
+    layer.height = Math.round(CARPET_ROOM * dpr);
+    lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    painted = "";
+    carpet = carpet.slice(-Math.floor(w / CARPET_SPACING));
+    heights = new Array(Math.ceil(w / COLUMN) + 1).fill(0);
+    for (const p of carpet) raise(p);
+    const count = Math.max(MIN_PETALS, Math.round((w * h) / AREA_PER_PETAL));
+    falling.length = Math.min(falling.length, count);
+    while (falling.length < count) falling.push(makePetal());
+  };
+
+  const draw = (ctx: CanvasRenderingContext2D, { floor, t, dt, colour }: Frame) => {
+    if (painted !== colour) repaint(colour);
+    ctx.drawImage(layer, 0, floor - CARPET_ROOM, w, CARPET_ROOM);
+    ctx.fillStyle = colour;
+
+    // A steady breeze to the right, with a gust every twenty seconds or so.
+    const breeze = 9 + 5 * Math.sin(t / 5200) + 48 * Math.max(0, Math.sin(t / 3300)) ** 8;
+    for (const f of falling) {
+      const near = 0.5 + 0.5 * f.depth;
+      const sway = Math.sin(t / 1500 + f.phase);
+      f.x += (breeze + 20 * sway) * near * dt;
+      // Slowest at the ends of each swing, as a falling petal is.
+      f.y += (20 + 26 * f.depth) * (1.2 - 0.5 * Math.abs(sway)) * dt;
+      f.angle += (f.spin + 0.5 * Math.cos(t / 1500 + f.phase)) * dt;
+      f.flip += f.tumble * dt;
+      if (f.x > w + 12) f.x = -12;
+      else if (f.x < -12) f.x = w + 12;
+
+      const column = Math.min(heights.length - 1, Math.max(0, Math.round(f.x / COLUMN)));
+      if (f.y > floor - 2 - Math.min(CARPET_ROOM - 14, heights[column]) * f.rest) {
+        // The floor rises when a phone's toolbar returns; keep it on the layer.
+        f.y = Math.max(f.y, floor - CARPET_ROOM + 8);
+        land(f, floor);
+        Object.assign(f, makePetal(), { y: -12 });
+      }
+      drawPetal(ctx, f, f.y);
+    }
+  };
+
+  if (isSeason("sakura")) {
+    // Saved flat, five numbers to a petal.
+    const saved = carry("sakura-carpet", () => carpet.flatMap((p) => [p.x, p.y, p.depth, p.angle, p.flip]));
+    for (let i = 0; i + 4 < saved.length; i += 5) {
+      const [x, y, depth, angle, flip] = saved.slice(i, i + 5);
+      carpet.push({ x, y, depth, angle, flip });
+    }
+    runStage(document.querySelector<HTMLCanvasElement>("[data-sakura]")!, { resize, draw });
+  }
+</script>

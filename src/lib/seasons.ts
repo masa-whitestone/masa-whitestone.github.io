@@ -5,6 +5,7 @@
  */
 const SEASONS = {
   snow: { from: [12, 1], to: [1, 6] },
+  sakura: { from: [3, 20], to: [4, 10] }, // 桜, around full bloom in Tokyo
   sunrise: { from: [1, 1], to: [1, 3] }, // 初日の出, the first sunrise of the year
 } as const;
 
