@@ -17,6 +17,8 @@
   hidden></canvas>
 
 <script>
+  import { isSeason } from "@/lib/seasons";
+
   type Flake = {
     x: number;
     y: number;
@@ -38,10 +40,6 @@
   const canvas = document.querySelector<HTMLCanvasElement>("[data-snow]")!;
   const ctx = canvas.getContext("2d")!;
   const still = matchMedia("(prefers-reduced-motion: reduce)");
-
-  const now = new Date();
-  const inSeason = now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6);
-  const forced = new URLSearchParams(location.search).has("snow");
 
   let w = 0;
   let h = 0;
@@ -179,7 +177,7 @@
     raf = requestAnimationFrame(frame);
   };
 
-  if (inSeason || forced) {
+  if (isSeason("snow")) {
     try {
       const saved = JSON.parse(sessionStorage.getItem(STORE) ?? "[]");
       if (Array.isArray(saved)) {
