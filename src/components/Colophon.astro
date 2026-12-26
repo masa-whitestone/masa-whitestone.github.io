@@ -10,7 +10,15 @@ const year = new Date().getFullYear();
 <Interference class="mt-6 h-32 sm:h-40"><CatBox /></Interference>
 <footer class="border-t border-rule py-10">
   <div class="flex flex-col gap-2 text-sm text-ink-muted sm:flex-row sm:items-center sm:justify-between">
-    <p>© {year} {site.name} · {site.nameJa}</p>
+    <p>© <span data-year>{year}</span> {site.name} · {site.nameJa}</p>
     <p class="label">Built with Astro</p>
   </div>
 </footer>
+
+<script>
+  // The page is static, so the year above is the build's. Move it on to the
+  // visitor's year, but never back: a clock running behind shouldn't rewind it.
+  const el = document.querySelector<HTMLElement>("[data-year]");
+  const now = new Date().getFullYear();
+  if (el && now > Number(el.textContent)) el.textContent = String(now);
+</script>
