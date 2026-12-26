@@ -150,8 +150,8 @@
     }
   };
 
-  // Previewing the blossom in winter should show blossom alone.
-  if (isSeason("snow") && !isSeason("sakura")) {
+  // Previewing spring in winter should not have it snow.
+  if (isSeason("snow") && !isSeason("sakura") && !isSeason("quantum")) {
     settled = carry("snow-drift", () => settled).map((d) => Math.min(MAX_DRIFT, Math.max(0, d)));
     shown = [...settled];
     runStage(document.querySelector<HTMLCanvasElement>("[data-snow]")!, { resize, draw });
