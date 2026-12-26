@@ -12,6 +12,9 @@
  * military flag.
  * On World Quantum Day (14 April) the waves give way to single photons, which
  * build the same fringes up dot by dot; see lib/photons.ts.
+ * On Tanabata (七夕, 7 July) the sources are the two stars of the legend, Altair
+ * and Vega. They start apart, on either side of the Milky Way, and draw together
+ * as you scroll until, at the foot of the page, they meet for the year.
  * Purely decorative: hidden from assistive tech, animated only while on
  * screen, and under reduced motion it never moves by itself.
  */
@@ -34,6 +37,10 @@ const { class: className = "" } = Astro.props;
   .interference canvas {
     /* Let the field fade into the paper rather than end at a hard edge. */
     mask-image: radial-gradient(ellipse 50% 100% at 50% 100%, #000 20%, transparent 100%);
+  }
+  /* The two stars sit higher in the field than the slits do. */
+  .interference[data-tanabata] canvas {
+    mask-image: radial-gradient(ellipse 50% 100% at 50% 100%, #000 55%, transparent 100%);
   }
   /* On days that need explaining, the caption stands under the rule. */
   .interference[data-captioned] [data-caption] {
@@ -59,6 +66,13 @@ const { class: className = "" } = Astro.props;
   const SUN_RADIUS = 30; // px
   const GOLD: RGB = [240, 176, 60];
   const mix = (a: RGB, b: RGB, t: number) => a.map((v, i) => v + (b[i] - v) * t) as RGB;
+  const tanabata = isSeason("tanabata");
+  const STARS = {
+    // Altair to the left and lower, Vega to the right and higher, as when facing south.
+    light: { altair: [196, 126, 38] as RGB, vega: [74, 112, 176] as RGB },
+    dark: { altair: [244, 200, 130] as RGB, vega: [160, 192, 240] as RGB },
+  };
+  const ease = (p: number) => p * p * (3 - 2 * p);
   const today = new Date();
   // Previewed late in the year, it is the coming year's sunrise.
   const sunYear = today.getFullYear() + (today.getMonth() >= 6 ? 1 : 0);
@@ -76,8 +90,10 @@ const { class: className = "" } = Astro.props;
     let h = 0;
     let rgb: RGB = [155, 148, 132];
     let sun: RGB = GOLD;
+    let stars = STARS.light;
     const photons = isSeason("quantum") ? photonPlate() : null;
     root.toggleAttribute("data-captioned", photons !== null);
+    root.toggleAttribute("data-tanabata", tanabata);
     let onScreen = false;
     let raf = 0;
     let last = 0;
@@ -94,6 +110,7 @@ const { class: className = "" } = Astro.props;
     const readColour = () => {
       rgb = toRGB("--ink-faint", "#9b9484");
       sun = mix(toRGB("--accent", "#a33b21"), GOLD, 0.7);
+      stars = toRGB("--paper", "#fbfaf7")[0] < 128 ? STARS.dark : STARS.light;
     };
 
     const resize = () => {
@@ -141,6 +158,27 @@ const { class: className = "" } = Astro.props;
       ctx.restore();
     };
 
+    /** A four-pointed glint, twinkling out of step with the other. */
+    const drawStar = (x: number, y: number, rgb: RGB, t: number) => {
+      const scale = canvas.width / w;
+      const css = (alpha: number) => `rgb(${rgb.join(" ")} / ${alpha})`;
+      const r = 9 + 0.8 * Math.sin(t);
+      ctx.save();
+      ctx.scale(scale, scale);
+      ctx.translate(x, y);
+      const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 26);
+      glow.addColorStop(0, css(0.55));
+      glow.addColorStop(1, css(0));
+      ctx.fillStyle = glow;
+      ctx.fillRect(-26, -26, 52, 52);
+      ctx.fillStyle = css(1);
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      for (const [px, py] of [[r, 0], [0, r], [-r, 0], [0, -r]]) ctx.quadraticCurveTo(0, 0, px, py);
+      ctx.fill();
+      ctx.restore();
+    };
+
     const draw = (t: number) => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (!img || w === 0 || h < MIN_HEIGHT) return;
@@ -160,12 +198,16 @@ const { class: className = "" } = Astro.props;
       const sweep = scrollPhase();
       // How far the sun is up, 0 … 1; under reduced motion it has simply risen.
       const p = still.matches ? 1 : sweep / (2 * Math.PI);
-      const risen = sunrise ? p * p * (3 - 2 * p) : 0;
-      const phi = sunrise && still.matches ? 0 : sweep;
-      const sep = Math.min(w * 0.3, 96); // source separation
+      const risen = sunrise ? ease(p) : 0;
+      const met = tanabata ? ease(p) : 0;
+      const phi = tanabata || (sunrise && still.matches) ? 0 : sweep;
+      const apart = Math.min(w * 0.6, 460);
+      const sep = tanabata ? apart + (54 - apart) * met : Math.min(w * 0.3, 96); // source separation
       const sx1 = w / 2 - sep / 2;
       const sx2 = w / 2 + sep / 2;
       const sy = h; // sources sit on the bottom edge
+      const sy1 = tanabata ? h * (0.7 - 0.08 * met) : sy; // but the stars above it
+      const sy2 = tanabata ? h * (0.5 + 0.12 * met) : sy;
       const wt = still.matches ? 0 : t * SPEED;
       let [cr, cg, cb] = rgb;
       const data = img.data;
@@ -176,8 +218,8 @@ const { class: className = "" } = Astro.props;
         const y = (j + 0.5) * cell;
         for (let i = 0; i < fw; i++) {
           const x = (i + 0.5) * cell;
-          const r1 = Math.hypot(x - sx1, y - sy);
-          const r2 = Math.hypot(x - sx2, y - sy);
+          const r1 = Math.hypot(x - sx1, y - sy1);
+          const r2 = Math.hypot(x - sx2, y - sy2);
           // Instantaneous field of two coherent sources; its square shows
           // ripples running outward and still, dark nodal lines between them.
           const u = Math.cos(k * r1 - wt) / (1 + r1 / 140) + Math.cos(k * r2 - wt + phi) / (1 + r2 / 140);
@@ -189,6 +231,14 @@ const { class: className = "" } = Astro.props;
             cg = rgb[1] + (sun[1] - rgb[1]) * warmth;
             cb = rgb[2] + (sun[2] - rgb[2]) * warmth;
           }
+          if (tanabata) {
+            // Each star lights its own side; between them the colours mingle.
+            const vega = r1 ** 2 / (r1 ** 2 + r2 ** 2);
+            const { altair: a, vega: v } = stars;
+            cr = a[0] + (v[0] - a[0]) * vega;
+            cg = a[1] + (v[1] - a[1]) * vega;
+            cb = a[2] + (v[2] - a[2]) * vega;
+          }
           data[o] = cr;
           data[o + 1] = cg;
           data[o + 2] = cb;
@@ -199,7 +249,14 @@ const { class: className = "" } = Astro.props;
       ctx.imageSmoothingEnabled = true;
       ctx.drawImage(field, 0, 0, canvas.width, canvas.height);
       if (sunrise) drawSun(risen);
-      caption.textContent = sunrise
+      if (tanabata) {
+        const twinkle = still.matches ? 0 : t * 1.7;
+        drawStar(sx1, sy1, stars.altair, twinkle);
+        drawStar(sx2, sy2, stars.vega, twinkle + 2);
+      }
+      caption.textContent = tanabata
+        ? "七夕 Tanabata · Altair and Vega, together once a year"
+        : sunrise
         ? `初日の出 · first sunrise of ${sunYear}`
         : `two-source interference · Δφ = ${(phi / Math.PI).toFixed(2)}π`;
     };

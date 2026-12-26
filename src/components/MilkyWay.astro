@@ -1,0 +1,118 @@
+---
+/**
+ * The river of stars (天の川) behind the page on Tanabata, 7 July. It runs down
+ * from the upper right to the footer, where it passes between Altair and Vega;
+ * see Interference.astro for the pair. Purely decorative: beneath the text, deaf
+ * to the pointer, absent under reduced motion. Preview it with ?tanabata.
+ */
+---
+
+<canvas
+  class="pointer-events-none fixed inset-x-0 top-0 -z-10 h-lvh w-full print:hidden"
+  aria-hidden="true"
+  data-milky-way
+  hidden></canvas>
+
+<style>
+  canvas {
+    color: #5a7299;
+  }
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme="light"])) canvas {
+      color: #b9c9e4;
+    }
+  }
+  :global(:root[data-theme="dark"]) canvas {
+    color: #b9c9e4;
+  }
+</style>
+
+<script>
+  import { isSeason } from "@/lib/seasons";
+  import { runStage, type Frame } from "@/lib/stage";
+
+  type Star = { along: number; across: number; size: number; phase: number };
+
+  const AREA_PER_STAR = 1000; // px² of viewport
+  const FLOW = 7; // px per second
+
+  let w = 0;
+  let h = 0;
+  let mouth = 0; // x where the river reaches the footer
+  let source = 0; // x where it enters at the top
+  let breadth = 0;
+  let stars: Star[] = [];
+  let hazed = ""; // colour the haze was last painted in
+  const haze = document.createElement("canvas"); // the glow of stars too faint to tell apart
+
+  /** Roughly normal, −1 … 1 for most values. */
+  const spread = () => (Math.random() + Math.random() + Math.random() - 1.5) / 0.75;
+
+  const makeStar = (): Star => ({
+    along: Math.random(),
+    // Crowded in midstream, with a few field stars well outside the banks.
+    across: spread() * (Math.random() < 0.06 ? 4 : Math.random() < 0.6 ? 0.55 : 1.1),
+    size: Math.random() ** 5, // nearly all faint
+    phase: Math.random() * 2 * Math.PI,
+  });
+
+  /** Midstream at a point along the river. */
+  const course = (along: number) =>
+    source + (mouth - source) * along + Math.sin(along * Math.PI * 1.6) * w * 0.035;
+
+  const paintHaze = (colour: string) => {
+    hazed = colour;
+    haze.width = Math.ceil(w / 4); // blurred anyway, so a quarter of the size will do
+    haze.height = Math.ceil(h / 4);
+    const c = haze.getContext("2d")!;
+    c.scale(0.25, 0.25);
+    // Fade to the same hue, not to "transparent", which is black and turns it grey.
+    const clear = colour.replace("rgb(", "rgba(").replace(")", ", 0)");
+    for (let i = 0; i < 36; i++) {
+      const along = (i + Math.random()) / 36;
+      const r = breadth * (0.9 + 0.9 * Math.random());
+      const x = course(along) + spread() * breadth * 0.35;
+      const glow = c.createRadialGradient(x, along * h, 0, x, along * h, r);
+      glow.addColorStop(0, colour);
+      glow.addColorStop(1, clear);
+      c.globalAlpha = 0.2;
+      c.fillStyle = glow;
+      c.fillRect(x - r, along * h - r, 2 * r, 2 * r);
+    }
+  };
+
+  const resize = (width: number, height: number) => {
+    w = width;
+    h = height;
+    const footer = document.querySelector("[data-interference]")?.getBoundingClientRect();
+    mouth = footer ? footer.left + footer.width / 2 : w / 2;
+    source = Math.min(w * 0.95, mouth + w * 0.34);
+    breadth = 40 + w * 0.045;
+    hazed = "";
+    const count = Math.round((w * h) / AREA_PER_STAR);
+    stars.length = Math.min(stars.length, count);
+    while (stars.length < count) stars.push(makeStar());
+  };
+
+  const draw = (ctx: CanvasRenderingContext2D, { floor, t, dt, colour }: Frame) => {
+    if (hazed !== colour) paintHaze(colour);
+    // Painted strong and drawn faint, so that eight-bit alpha leaves no bands.
+    // Light on dark glares sooner than dark on light, so it gets less.
+    ctx.globalAlpha = parseInt(colour.slice(4)) > 128 ? 0.09 : 0.2;
+    ctx.drawImage(haze, 0, 0, w, h);
+    ctx.fillStyle = colour;
+    for (const s of stars) {
+      s.along += (FLOW * (0.6 + 0.8 * s.size) * dt) / floor;
+      if (s.along > 1) s.along -= 1;
+      const x = course(s.along) + s.across * breadth;
+      ctx.globalAlpha = (0.24 + 0.5 * s.size) * (0.7 + 0.3 * Math.sin(t / 900 + s.phase));
+      ctx.beginPath();
+      ctx.arc(x, s.along * (floor + 8) - 4, 0.5 + 1.1 * s.size, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+  };
+
+  if (isSeason("tanabata")) {
+    runStage(document.querySelector<HTMLCanvasElement>("[data-milky-way]")!, { resize, draw });
+  }
+</script>
