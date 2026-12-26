@@ -1,0 +1,280 @@
+---
+/**
+ * Schrödinger's cat, for Halloween (31 October). A box stands on the footer rule
+ * wearing the symbol for a measurement in a quantum circuit, a dial and its
+ * needle. Open it and the needle falls to one side: half the time a black cat
+ * looks out, half the time its ghost. Shut it and the state is prepared afresh.
+ * Interference.astro listens for "catbox" and lets the fringes collapse too.
+ * Preview it with ?halloween.
+ */
+---
+
+<button
+  type="button"
+  class="catbox absolute bottom-0 left-1/2 -translate-x-1/2 cursor-pointer print:hidden"
+  aria-label="Schrödinger’s box, closed. Open it"
+  data-cat-box
+  hidden
+>
+  <svg class="block" width="160" height="124" viewBox="0 0 160 124" fill="none" aria-hidden="true">
+    <defs>
+      <clipPath id="above-the-box"><rect x="0" y="-20" width="160" height="97"></rect></clipPath>
+    </defs>
+    <g class="box">
+      <g clip-path="url(#above-the-box)">
+        <g class="creature cat">
+          <g class="tail">
+            <path d="M96 84 Q116 74 110 54 Q107 45 114 41"></path>
+            <path class="inner" d="M96 84 Q116 74 110 54 Q107 45 114 41"></path>
+          </g>
+          <path class="fur" d="M64 54 Q59 66 59 84 H101 Q101 66 96 54 Z"></path>
+          <path
+            class="fur"
+            d="M60 31 L61 13 L72 23 Q80 20.5 88 23 L99 13 L100 31 Q104 39 101 46 Q96 58 80 58 Q64 58 59 46 Q56 39 60 31 Z"
+          ></path>
+          <g class="eyes">
+            <ellipse class="iris" cx="70.5" cy="39" rx="5" ry="5.2"></ellipse>
+            <ellipse class="iris" cx="89.5" cy="39" rx="5" ry="5.2"></ellipse>
+            <ellipse class="pupil" cx="70.5" cy="39" rx="1.4" ry="4.2"></ellipse>
+            <ellipse class="pupil" cx="89.5" cy="39" rx="1.4" ry="4.2"></ellipse>
+          </g>
+          <path class="nose" d="M78 46.5 H82 L80 49 Z"></path>
+          <path class="whiskers" d="M66 48 L51 45 M66 51 L52 53 M94 48 L109 45 M94 51 L108 53"></path>
+        </g>
+        <g class="creature ghost">
+          <g class="bob">
+            <path
+              class="sheet"
+              d="M56 62 Q60 50 59 36 Q59 24 62 13 L71 21 Q80 18 89 21 L98 13 Q101 24 101 36 Q100 50 104 62 q-4 6 -8 0 t-8 0 t-8 0 t-8 0 t-8 0 t-8 0 Z"
+            ></path>
+            <ellipse class="hollow" cx="72" cy="38" rx="3" ry="4.5"></ellipse>
+            <ellipse class="hollow" cx="88" cy="38" rx="3" ry="4.5"></ellipse>
+            <ellipse class="hollow" cx="80" cy="48.5" rx="2" ry="2.6"></ellipse>
+          </g>
+        </g>
+      </g>
+      <rect class="card" x="44" y="76" width="72" height="49"></rect>
+      <path class="flap left" d="M44 76 L45 72.5 H80 V76 Z"></path>
+      <path class="flap right" d="M116 76 L115 72.5 H80 V76 Z"></path>
+      <g class="paws">
+        <rect class="fur" x="62" y="71" width="11" height="12" rx="5"></rect>
+        <rect class="fur" x="87" y="71" width="11" height="12" rx="5"></rect>
+      </g>
+      <path class="dial" d="M64 114 A16 16 0 0 1 96 114"></path>
+      <path class="needle" d="M80 114 V92 M77.5 96 L80 91.5 L82.5 96"></path>
+    </g>
+  </svg>
+</button>
+
+<style>
+  .catbox {
+    --fur: #1d1a14;
+    --fur-edge: #1d1a14;
+    --sheet: #fff;
+    --spring: cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme="light"])) .catbox {
+      --fur: #2b2720;
+      --fur-edge: var(--ink-muted);
+      --sheet: #ece7dc;
+    }
+  }
+  :global(:root[data-theme="dark"]) .catbox {
+    --fur: #2b2720;
+    --fur-edge: var(--ink-muted);
+    --sheet: #ece7dc;
+  }
+
+  /* Only the box and what comes out of it should take the click. */
+  .catbox,
+  svg {
+    pointer-events: none;
+  }
+  .card,
+  .flap,
+  .creature,
+  .paws {
+    pointer-events: auto;
+  }
+  svg {
+    overflow: visible;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .card,
+  .flap {
+    fill: var(--paper-sunk);
+    stroke: var(--ink-muted);
+    stroke-width: 1.25;
+  }
+  .dial {
+    stroke: var(--ink-muted);
+    stroke-width: 1.5;
+  }
+  .needle {
+    stroke: var(--accent);
+    stroke-width: 1.5;
+    transform-origin: 80px 114px;
+    transition: transform 0.5s var(--spring);
+  }
+  .flap {
+    transition: transform 0.35s ease-out;
+  }
+  .left {
+    transform-origin: 44px 76px;
+  }
+  .right {
+    transform-origin: 116px 76px;
+  }
+
+  .fur {
+    fill: var(--fur);
+    stroke: var(--fur-edge);
+  }
+  .tail {
+    stroke: var(--fur-edge);
+    stroke-width: 6;
+    transform-origin: 96px 84px;
+  }
+  .inner {
+    stroke: var(--fur);
+    stroke-width: 4;
+  }
+  .iris {
+    fill: #eda53c;
+  }
+  .pupil {
+    fill: #17150f;
+  }
+  .nose {
+    fill: #c9806a;
+  }
+  .whiskers {
+    stroke: var(--ink-faint);
+    stroke-width: 0.75;
+  }
+  .eyes {
+    transform-origin: 80px 39px;
+  }
+  .sheet {
+    fill: var(--sheet);
+    stroke: var(--ink-muted);
+    stroke-width: 1.25;
+  }
+  .hollow {
+    fill: #2b2720;
+  }
+
+  .creature {
+    transform: translateY(78px);
+    visibility: hidden;
+    transition:
+      transform 0.3s ease-in,
+      visibility 0s 0.3s;
+  }
+  .paws {
+    opacity: 0;
+    transition: opacity 0.1s;
+  }
+
+  .catbox:hover .left {
+    transform: rotate(-9deg);
+  }
+  .catbox:hover .right {
+    transform: rotate(9deg);
+  }
+  [data-outcome] .left,
+  [data-outcome]:hover .left {
+    transform: rotate(-128deg);
+  }
+  [data-outcome] .right,
+  [data-outcome]:hover .right {
+    transform: rotate(128deg);
+  }
+  [data-outcome="cat"] .cat,
+  [data-outcome="ghost"] .ghost {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.6s var(--spring) 0.15s;
+  }
+  [data-outcome="cat"] .paws {
+    opacity: 1;
+    transition: opacity 0.15s 0.4s;
+  }
+  [data-outcome="cat"] .needle {
+    transform: rotate(-42deg);
+  }
+  [data-outcome="ghost"] .needle {
+    transform: rotate(42deg);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* Something is in there. */
+    .catbox:not([data-outcome]) .box {
+      transform-origin: 80px 124px;
+      animation: stir 6s infinite;
+    }
+    .catbox:not([data-outcome]) .needle {
+      animation: waver 1.7s ease-in-out infinite alternate;
+    }
+    .eyes {
+      animation: blink 4.5s infinite;
+    }
+    .tail {
+      animation: sway 2.4s ease-in-out infinite alternate;
+    }
+    .bob {
+      animation: bob 2.2s ease-in-out infinite alternate;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .catbox * {
+      transition: none !important;
+    }
+  }
+  @keyframes stir {
+    0%, 88%, 100% { transform: none; }
+    90%, 94% { transform: rotate(-1.6deg); }
+    92%, 96% { transform: rotate(1.6deg); }
+  }
+  @keyframes waver {
+    from { transform: rotate(-14deg); }
+    to { transform: rotate(14deg); }
+  }
+  @keyframes blink {
+    0%, 94%, 100% { transform: none; }
+    97% { transform: scaleY(0.08); }
+  }
+  @keyframes sway {
+    from { transform: rotate(-4deg); }
+    to { transform: rotate(7deg); }
+  }
+  @keyframes bob {
+    from { transform: translateY(1px); }
+    to { transform: translateY(-4px); }
+  }
+</style>
+
+<script>
+  import { isSeason } from "@/lib/seasons";
+
+  const LABELS = {
+    closed: "Schrödinger’s box, closed. Open it",
+    cat: "Schrödinger’s box, open: the cat is alive. Close it",
+    ghost: "Schrödinger’s box, open: the cat is a ghost. Close it",
+  };
+
+  const box = document.querySelector<HTMLButtonElement>("[data-cat-box]");
+  if (box && isSeason("halloween")) {
+    box.hidden = false;
+    box.addEventListener("click", () => {
+      const outcome = box.dataset.outcome ? null : Math.random() < 0.5 ? "cat" : "ghost";
+      if (outcome) box.dataset.outcome = outcome;
+      else delete box.dataset.outcome;
+      box.ariaLabel = LABELS[outcome ?? "closed"];
+      document.dispatchEvent(new CustomEvent("catbox", { detail: outcome }));
+    });
+  }
+</script>

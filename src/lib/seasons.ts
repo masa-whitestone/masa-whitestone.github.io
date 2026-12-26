@@ -10,6 +10,7 @@ const SEASONS = {
   sakura: { from: [3, 20], to: [4, 10] }, // 桜, around full bloom in Tokyo
   quantum: { from: [4, 14], to: [4, 14] }, // World Quantum Day, for h ≈ 4.14 × 10⁻¹⁵ eV·s
   tanabata: { from: [7, 7], to: [7, 7] }, // 七夕, when Vega and Altair may meet
+  halloween: { from: [10, 31], to: [10, 31] }, // Schrödinger's cat, or its ghost
 } as const;
 
 export type Season = keyof typeof SEASONS;

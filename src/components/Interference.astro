@@ -15,6 +15,9 @@
  * On Tanabata (七夕, 7 July) the sources are the two stars of the legend, Altair
  * and Vega. They start apart, on either side of the Milky Way, and draw together
  * as you scroll until, at the foot of the page, they meet for the year.
+ * On Halloween (31 October) both waves come from Schrödinger's box, pumpkin for
+ * the cat and violet for its ghost. Opening it (see CatBox.astro, which goes in
+ * the slot) leaves only one of them, and the fringes vanish.
  * Purely decorative: hidden from assistive tech, animated only while on
  * screen, and under reduced motion it never moves by itself.
  */
@@ -25,12 +28,14 @@ interface Props {
 const { class: className = "" } = Astro.props;
 ---
 
-<div class:list={["interference group relative", className]} aria-hidden="true" data-interference>
-  <canvas class="absolute inset-0 h-full w-full"></canvas>
+<div class:list={["interference group relative", className]} data-interference>
+  <canvas class="absolute inset-0 h-full w-full" aria-hidden="true"></canvas>
   <span
     class="pointer-events-none absolute right-0 bottom-2 font-mono text-[9px] text-ink-faint opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+    aria-hidden="true"
     data-caption
   ></span>
+  <slot />
 </div>
 
 <style>
@@ -72,6 +77,11 @@ const { class: className = "" } = Astro.props;
     light: { altair: [196, 126, 38] as RGB, vega: [74, 112, 176] as RGB },
     dark: { altair: [244, 200, 130] as RGB, vega: [160, 192, 240] as RGB },
   };
+  const halloween = isSeason("halloween");
+  const FATES = {
+    light: { cat: [206, 112, 30] as RGB, ghost: [118, 88, 172] as RGB },
+    dark: { cat: [240, 150, 74] as RGB, ghost: [174, 148, 232] as RGB },
+  };
   const ease = (p: number) => p * p * (3 - 2 * p);
   const today = new Date();
   // Previewed late in the year, it is the coming year's sunrise.
@@ -91,6 +101,9 @@ const { class: className = "" } = Astro.props;
     let rgb: RGB = [155, 148, 132];
     let sun: RGB = GOLD;
     let stars = STARS.light;
+    let fates = FATES.light;
+    let outcome: "cat" | "ghost" | null = null;
+    const amps = { cat: 1, ghost: 1 }; // how much of each is left in the state
     const photons = isSeason("quantum") ? photonPlate() : null;
     root.toggleAttribute("data-captioned", photons !== null);
     root.toggleAttribute("data-tanabata", tanabata);
@@ -110,7 +123,9 @@ const { class: className = "" } = Astro.props;
     const readColour = () => {
       rgb = toRGB("--ink-faint", "#9b9484");
       sun = mix(toRGB("--accent", "#a33b21"), GOLD, 0.7);
-      stars = toRGB("--paper", "#fbfaf7")[0] < 128 ? STARS.dark : STARS.light;
+      const theme = toRGB("--paper", "#fbfaf7")[0] < 128 ? "dark" : "light";
+      stars = STARS[theme];
+      fates = FATES[theme];
     };
 
     const resize = () => {
@@ -202,10 +217,20 @@ const { class: className = "" } = Astro.props;
       const met = tanabata ? ease(p) : 0;
       const phi = tanabata || (sunrise && still.matches) ? 0 : sweep;
       const apart = Math.min(w * 0.6, 460);
-      const sep = tanabata ? apart + (54 - apart) * met : Math.min(w * 0.3, 96); // source separation
+      if (halloween) {
+        const step = still.matches ? 1 : 1 - Math.exp(-Math.min(0.1, Math.max(0, t - drawn)) * 7);
+        drawn = t;
+        amps.cat += ((outcome === "cat" ? 1.6 : outcome ? 0 : 1) - amps.cat) * step;
+        amps.ghost += ((outcome === "ghost" ? 1.6 : outcome ? 0 : 1) - amps.ghost) * step;
+      }
+      const sep = tanabata
+        ? apart + (54 - apart) * met
+        : halloween
+          ? 60 * Math.min(1, amps.cat, amps.ghost)
+          : Math.min(w * 0.3, 96); // source separation
       const sx1 = w / 2 - sep / 2;
       const sx2 = w / 2 + sep / 2;
-      const sy = h; // sources sit on the bottom edge
+      const sy = halloween ? h - 30 : h; // sources sit on the bottom edge, or in the box
       const sy1 = tanabata ? h * (0.7 - 0.08 * met) : sy; // but the stars above it
       const sy2 = tanabata ? h * (0.5 + 0.12 * met) : sy;
       const wt = still.matches ? 0 : t * SPEED;
@@ -222,7 +247,9 @@ const { class: className = "" } = Astro.props;
           const r2 = Math.hypot(x - sx2, y - sy2);
           // Instantaneous field of two coherent sources; its square shows
           // ripples running outward and still, dark nodal lines between them.
-          const u = Math.cos(k * r1 - wt) / (1 + r1 / 140) + Math.cos(k * r2 - wt + phi) / (1 + r2 / 140);
+          const u =
+            (amps.cat * Math.cos(k * r1 - wt)) / (1 + r1 / 140) +
+            (amps.ghost * Math.cos(k * r2 - wt + phi)) / (1 + r2 / 140);
           const o = (j * fw + i) * 4;
           if (risen > 0) {
             // Sunlight tints the ripples, most of all near the sun.
@@ -239,6 +266,13 @@ const { class: className = "" } = Astro.props;
             cg = a[1] + (v[1] - a[1]) * vega;
             cb = a[2] + (v[2] - a[2]) * vega;
           }
+          if (halloween) {
+            const ghost = (amps.ghost * r1 ** 2) / (amps.cat * r2 ** 2 + amps.ghost * r1 ** 2 || 1);
+            const { cat: c, ghost: g } = fates;
+            cr = c[0] + (g[0] - c[0]) * ghost;
+            cg = c[1] + (g[1] - c[1]) * ghost;
+            cb = c[2] + (g[2] - c[2]) * ghost;
+          }
           data[o] = cr;
           data[o + 1] = cg;
           data[o + 2] = cb;
@@ -254,7 +288,9 @@ const { class: className = "" } = Astro.props;
         drawStar(sx1, sy1, stars.altair, twinkle);
         drawStar(sx2, sy2, stars.vega, twinkle + 2);
       }
-      caption.textContent = tanabata
+      caption.textContent = halloween
+        ? `Schrödinger’s cat · ${outcome ? (outcome === "cat" ? "alive" : "a ghost") : "alive and dead"}`
+        : tanabata
         ? "七夕 Tanabata · Altair and Vega, together once a year"
         : sunrise
         ? `初日の出 · first sunrise of ${sunYear}`
@@ -282,6 +318,10 @@ const { class: className = "" } = Astro.props;
     resize();
     redraw();
 
+    document.addEventListener("catbox", (event) => {
+      outcome = (event as CustomEvent<"cat" | "ghost" | null>).detail;
+      redraw();
+    });
     new IntersectionObserver(([entry]) => {
       onScreen = entry.isIntersecting;
       if (onScreen) {
